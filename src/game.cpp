@@ -810,8 +810,12 @@ bool PicoGTA::startGame()
         return failStart();
     }
 
+    RoadLocation parked;
+    const bool haveParked = landscape.sampleRoad(0, 0, -7.5f, 7.5f, parked);
+    const float parkedX = haveParked ? parked.x : Landscape::SIDEWALK_OFFSET;
+    const float parkedZ = haveParked ? parked.z : 0.0f;
     playerCar = ENGINE_MEM_NEW Vehicle(
-        this, "PlayerCar", Vector(Landscape::SIDEWALK_OFFSET, -10.0f),
+        this, "PlayerCar", Vector(parkedX, parkedZ),
         Landscape::COLOR_PLAYER, VEHICLE_PLAYER_CAR,
         VEHICLE_MODEL_SEDAN, 1);
     if (!playerCar || !playerCar->sprite_3d)
@@ -821,14 +825,19 @@ bool PicoGTA::startGame()
         ENGINE_LOG_INFO("[PicoGTA:startGame] Failed to create player car\n");
         return failStart();
     }
-    playerCar->is_visible = false;
+    playerCar->is_visible = true;
     if (!addEntityToLevel(level, playerCar))
     {
         playerCar = nullptr;
         ENGINE_LOG_INFO("[PicoGTA:startGame] Failed to add player car\n");
         return failStart();
     }
-    syncPlayerCar(player);
+    playerCar->direction.x = parked.tangentX;
+    playerCar->direction.y = parked.tangentZ;
+    playerCar->plane.x = -0.72f;
+    playerCar->plane.y = 0.0f;
+    playerCar->setFacingDirection(parked.tangentX, parked.tangentZ);
+    landscape.applyRoadElevation(playerCar);
 
     for (int i = 0; i < PICO_GTA_TRAFFIC_COUNT; ++i)
     {
@@ -1587,13 +1596,31 @@ void PicoGTA::toggleCar(Player *activePlayer)
         inCar = false;
         speed = 0.0f;
         activePlayer->is_visible = true;
+        // Step out behind the car along its heading.
+        const float exitX =
+            playerCar->position.x - cosf(heading) * Vehicle::VEHICLE_LENGTH * 0.5f;
+        const float exitZ =
+            playerCar->position.y - sinf(heading) * Vehicle::VEHICLE_LENGTH * 0.5f;
+        if (!landscape.blocked(exitX, exitZ, false, playerCar->position.x,
+                               playerCar->position.y) &&
+            !carBlocked(exitX, exitZ, -1))
+            activePlayer->position_set(exitX, exitZ);
+        else
+            activePlayer->position_set(playerCar->position);
         activePlayer->set3DSpriteRotation(
             atan2f(sinf(heading), cosf(heading)) - cityPi * 0.5f);
-        playerCar->is_visible = false;
+        playerCar->is_visible = true;
         setMessage("Walk mode", 60);
     }
     else
     {
+        const float reach = Vehicle::VEHICLE_LENGTH * 0.5f + 1.0f;
+        if (absoluteFloat(activePlayer->position.x - playerCar->position.x) > reach ||
+            absoluteFloat(activePlayer->position.y - playerCar->position.y) > reach)
+        {
+            // too far from car
+            return;
+        }
         inCar = true;
         speed = 0.0f;
         activePlayer->is_visible = false;
