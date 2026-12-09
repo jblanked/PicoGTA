@@ -991,6 +991,10 @@ void PicoGTA::update()
     }
 
     updateMultiplayer();
+
+#ifdef PICO_GTA_DELAY_MS
+    ENGINE_DELAY_MS(PICO_GTA_DELAY_MS);
+#endif
 }
 
 void PicoGTA::backgroundRender(Entity *entity, Draw *canvas, Game *game, void *context)
