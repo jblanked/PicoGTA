@@ -864,7 +864,7 @@ bool PicoGTA::startGame()
 
     for (int i = 0; i < PICO_GTA_PERSON_COUNT; ++i)
     {
-        peopleSpeeds[i] = walkSpeed * (0.80f + (i % 4) * 0.05f);
+        peopleSpeeds[i] = fabsf(carMaxReverse) * 1.1f * (0.85f + (i % 4) * 0.05f);
         people[i] = ENGINE_MEM_NEW Pedestrian(
             this, i, personNames[i], Vector(0.0f, 0.0f), personColors[i]);
         if (!people[i] || !people[i]->has3DSprite())
