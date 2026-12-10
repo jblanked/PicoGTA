@@ -267,6 +267,7 @@ private:
     bool mapDirty = true;
     float mapX = 0.0f;
     float mapZ = 0.0f;
+    int mapZoom = 1;
     int multiplayerMenuSub = -1;
     char multiplayerPlayerId[MAX_PLAYER_ID_LENGTH + 1];
     int multiplayerSelection;

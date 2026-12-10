@@ -1673,8 +1673,7 @@ void PicoGTA::toggleCar(Player *activePlayer)
         const float clearance = Landscape::WALKER_RADIUS + 0.1f;
         const float end = Vehicle::VEHICLE_LENGTH * 0.5f + clearance;
         const float side = Vehicle::VEHICLE_WIDTH * 0.5f + clearance;
-        const float exits[4][2] = {{-dx * end, -dz * end}, {dz * side, -dx * side},
-                                  {-dz * side, dx * side}, {dx * end, dz * end}};
+        const float exits[4][2] = {{-dx * end, -dz * end}, {dz * side, -dx * side}, {-dz * side, dx * side}, {dx * end, dz * end}};
         bool foundExit = false;
         for (const float *offset : exits)
         {
@@ -2273,8 +2272,7 @@ void PicoGTA::drawGroundShadow(Draw *canvas, const Camera &camera, const Vector 
     const float shiftZ = -height * light.z / light.y;
     const float w = shiftX < 0 ? -halfX : halfX;
     const float d = shiftZ < 0 ? -halfZ : halfZ;
-    const float corners[6][2] = {{-w, -d}, {w, -d}, {w + shiftX, -d + shiftZ},
-                                 {w + shiftX, d + shiftZ}, {-w + shiftX, d + shiftZ}, {-w, d}};
+    const float corners[6][2] = {{-w, -d}, {w, -d}, {w + shiftX, -d + shiftZ}, {w + shiftX, d + shiftZ}, {-w + shiftX, d + shiftZ}, {-w, d}};
 
     // Each clipping plane can add one vertex to the six (side, depth) pairs.
     float buffers[2][11][2];
@@ -2292,9 +2290,7 @@ void PicoGTA::drawGroundShadow(Draw *canvas, const Camera &camera, const Vector 
     const Vector screen = canvas->getDisplaySize();
     const float midX = screen.x * 0.5f, midY = screen.y * 0.5f;
     const float vertical = (camera.height - ground) * screen.y;
-    const float planes[5][3] = {{0, 1, -0.1f}, {screen.y, midX, 0},
-                                {-screen.y, screen.x - 1 - midX, 0},
-                                {0, midY, vertical}, {0, screen.y - 1 - midY, -vertical}};
+    const float planes[5][3] = {{0, 1, -0.1f}, {screen.y, midX, 0}, {-screen.y, screen.x - 1 - midX, 0}, {0, midY, vertical}, {0, screen.y - 1 - midY, -vertical}};
     for (const float *plane : planes)
     {
         int written = 0;
@@ -2333,8 +2329,10 @@ void PicoGTA::drawGroundShadow(Draw *canvas, const Camera &camera, const Vector 
     {
         const float sx = midX + screen.y * input[i][0] / input[i][1];
         const float sy = midY + vertical / input[i][1];
-        px[i] = (uint16_t)(sx < 0 ? 0 : sx >= screen.x ? screen.x - 1 : sx);
-        py[i] = (uint16_t)(sy < 0 ? 0 : sy >= screen.y ? screen.y - 1 : sy);
+        px[i] = (uint16_t)(sx < 0 ? 0 : sx >= screen.x ? screen.x - 1
+                                                       : sx);
+        py[i] = (uint16_t)(sy < 0 ? 0 : sy >= screen.y ? screen.y - 1
+                                                       : sy);
     }
     canvas->fillPolygonAlpha(px, py, count, groundShadowColor, 128);
 }
@@ -2354,7 +2352,8 @@ static void addShadowEdge(float x0, float y0, float x1, float y1, int width, int
     float edge = x0 + (start + 0.5f - y0) * step;
     for (int row = start; row < end; ++row, edge += step)
     {
-        const int x = edge < -1 ? -1 : edge > width ? width : (int)edge;
+        const int x = edge < -1 ? -1 : edge > width ? width
+                                                    : (int)edge;
         if (x < left[row])
             left[row] = x;
         if (x > right[row])
@@ -2516,9 +2515,7 @@ static void drawHillCast(Draw *canvas, const Camera &camera, const Sprite3D &hil
     // In coordinates (x + castX*y, z + castZ*y) a light ray is a single
     // point. X, Z and the direction across the ray bound a box cast exactly.
     // Two additional directions fit the outline to the animated player.
-    const float axes[][2] = {{1, 0}, {0, 1}, {-castZ, castX},
-                             {-castZ + 0.4f * castX, castX + 0.4f * castZ},
-                             {-castZ - 0.4f * castX, castX - 0.4f * castZ}};
+    const float axes[][2] = {{1, 0}, {0, 1}, {-castZ, castX}, {-castZ + 0.4f * castX, castX + 0.4f * castZ}, {-castZ - 0.4f * castX, castX - 0.4f * castZ}};
     const int axisCount = casterMesh ? 5 : 3;
     float low[5], high[5];
     Triangle3D faces[8];
@@ -2562,7 +2559,7 @@ static void drawHillCast(Draw *canvas, const Camera &camera, const Sprite3D &hil
                            {0, 0, castZ >= 0 ? 1.f : -1.f, d + (castZ >= 0 ? -z : z)},
                            {camera.direction.x, 0, camera.direction.y,
                             -camera.direction.x * camera.position.x -
-                            camera.direction.y * camera.position.y - 0.1f}};
+                                camera.direction.y * camera.position.y - 0.1f}};
     int planeCount = 4;
     for (int j = 0; j < axisCount; ++j)
     {
@@ -2609,7 +2606,8 @@ static void drawHillCast(Draw *canvas, const Camera &camera, const Sprite3D &hil
             const Vector normal(ab.y * ac.z - ab.z * ac.y, ab.z * ac.x - ab.x * ac.z,
                                 ab.x * ac.y - ab.y * ac.x);
             if (normal.x * (camera.position.x - f.x1) + normal.y * (camera.height - f.y1) +
-                normal.z * (camera.position.y - f.z1) <= 0)
+                    normal.z * (camera.position.y - f.z1) <=
+                0)
                 continue;
             int n = 3;
             for (int j = 0; j < planeCount && n >= 3; ++j)
@@ -3017,7 +3015,10 @@ void PicoGTA::drawFullScreenMenu()
         {
             draw->fillScreen(0xFFFF);
             const int size = minFloat(width, footerY);
-            drawCityMap((width - size) / 2, 0, size, mapX, mapZ, Landscape::ROAD_SPACING);
+            const float range = mapZoom == 0   ? Landscape::ROAD_SPACING * 0.5f
+                                : mapZoom == 2 ? Landscape::ROAD_SPACING * 2.0f
+                                               : Landscape::ROAD_SPACING;
+            drawCityMap((width - size) / 2, 0, size, mapX, mapZ, range);
             drawText(draw, 2, footerY, "Arrows: pan  BACK", 0x0000);
             draw->swap();
             mapDirty = false;
@@ -3302,6 +3303,8 @@ void PicoGTA::handleMenuInput()
             mapX = clampFloat(mapX + (key == INPUT_KEY_LEFT ? -stride : stride), -bound, bound);
         else if (key == INPUT_KEY_UP || key == INPUT_KEY_DOWN)
             mapZ = clampFloat(mapZ + (key == INPUT_KEY_UP ? -stride : stride), -bound, bound);
+        else if (key == INPUT_KEY_CENTER)
+            mapZoom = (mapZoom + 1) % 3;
         mapDirty = true;
         return;
     }
