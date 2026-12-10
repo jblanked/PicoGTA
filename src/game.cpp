@@ -949,7 +949,40 @@ void PicoGTA::update()
     }
 
     if (gameTime)
+    {
         gameTime->tick();
+#ifdef PICO_GTA_TRACK_LIGHT_DIRECTION
+        // Track light direction by time
+        Level *level = getGame()->current_level;
+        if (level)
+        {
+            const uint16_t t = gameTime->getTime();
+            const uint16_t half = TICKS_PER_DAY / 2;
+            float lx, ly, lz;
+            level->setShadowColor(0x39E7);
+            if (gameTime->getTimeOfDay() == TIME_DAY)
+            {
+                // Sun arcs east -> west
+                const float a = (1.0f - (float)t / (float)half * 2.0f) * (M_PI / 3.0f);
+                lx = sinf(a);
+                ly = cosf(a);
+                lz = 0.0f;
+            }
+            else
+            {
+                // Night: dim, low moon
+                const float a = ((float)(t - half) / (float)half * 2.0f - 1.0f) * (M_PI / 6.0f);
+                lx = sinf(a) * 0.3f;
+                ly = fabsf(cosf(a)) * 0.15f + 0.05f;
+                lz = 0.0f;
+                level->setShadowColor(0);
+            }
+            const float len = sqrtf(lx * lx + ly * ly + lz * lz);
+            if (len > 0.001f)
+                level->setLightDirection(lx / len, ly / len, lz / len);
+        }
+    }
+#endif
     ++frameClock;
 
     pollMultiplayerHttp();
