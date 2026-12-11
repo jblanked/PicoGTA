@@ -969,13 +969,13 @@ void PicoGTA::update()
         if (level)
         {
             const uint16_t t = gameTime->getTime();
-            const uint16_t half = TICKS_PER_DAY / 2;
+            const uint16_t quarter = TICKS_PER_DAY / 4;
             float lx, ly, lz;
-            level->setShadowColor(0x39E7);
             if (gameTime->getTimeOfDay() == TIME_DAY)
             {
-                // Sun arcs east -> west
-                const float a = (1.0f - (float)t / (float)half * 2.0f) * (M_PI / 3.0f);
+                // Sun arcs east -> west across 06:00 .. 18:00
+                const float p = (float)(t - quarter) / (float)quarter;
+                const float a = (1.0f - p * 2.0f) * (M_PI / 3.0f);
                 lx = sinf(a);
                 // Tilt the daylight arc 30 degrees south of vertical. The
                 // same sun casts every shadow, including at solar noon.
@@ -985,13 +985,16 @@ void PicoGTA::update()
             }
             else
             {
-                // Night: dim, low moon
-                const float a = ((float)(t - half) / (float)half * 2.0f - 1.0f) * (M_PI / 6.0f);
+                // Night: dim, low moon, spanning 18:00 through midnight to 06:00
+                const uint16_t tn = t >= quarter * 3 ? t - quarter * 3 : t + quarter;
+                const float p = (float)tn / (float)(quarter * 2);
+                const float a = (p * 2.0f - 1.0f) * (M_PI / 6.0f);
                 lx = sinf(a) * 0.3f;
                 ly = fabsf(cosf(a)) * 0.15f + 0.05f;
                 lz = 0.0f;
-                level->setShadowColor(0);
             }
+            // Fade triangle shadows out smoothly instead of flipping at night.
+            level->setShadowColor(picogtaBlendRGB565(0x39E7, 0x0000, gameTime->getDarkness()));
             const float len = sqrtf(lx * lx + ly * ly + lz * lz);
             if (len > 0.001f)
                 level->setLightDirection(lx / len, ly / len, lz / len);
@@ -2258,9 +2261,18 @@ void PicoGTA::drawBackground(Draw *canvas)
     const int height = (int)size.y;
     const int horizon = (int)(height * 0.52f);
     const int roofBand = scaleY(canvas, 2.0f);
-    drawFillRect(canvas, 0, 0, width, horizon, Landscape::COLOR_SKY);
-    drawFillRect(canvas, 0, horizon, width, height - horizon, Landscape::COLOR_GROUND);
-    drawFillRect(canvas, 0, horizon - roofBand, width, roofBand, Landscape::COLOR_ROOF);
+    uint16_t sky = Landscape::COLOR_SKY;
+    float darkness = 0.0f;
+    if (gameTime)
+    {
+        sky = gameTime->getSkyColor();
+        darkness = gameTime->getDarkness();
+    }
+    drawFillRect(canvas, 0, 0, width, horizon, sky);
+    drawFillRect(canvas, 0, horizon, width, height - horizon,
+                 picogtaBlendRGB565(Landscape::COLOR_GROUND, Landscape::COLOR_BLACK, darkness * 0.55f));
+    drawFillRect(canvas, 0, horizon - roofBand, width, roofBand,
+                 picogtaBlendRGB565(Landscape::COLOR_ROOF, Landscape::COLOR_BLACK, darkness * 0.35f));
 }
 
 // Project a convex footprint onto the ground. Clip in camera space before
@@ -2402,7 +2414,8 @@ void PicoGTA::drawPlayerShadow(Draw *canvas, const Camera &camera, const Vector 
     const float ground = fminf(player->position.z, Landscape::ROAD_HEIGHT);
     const float castX = -light.x / light.y, castZ = -light.z / light.y;
     const Vector screen = canvas->getDisplaySize();
-    const int width = (int)screen.x, height = (int)screen.y;
+    const size_t width = static_cast<size_t>(screen.x);
+    const size_t height = static_cast<size_t>(screen.y);
     const float vertical = (camera.height - ground) * height;
     const float near = 0.1f;
     // Merge the projected mesh edges into a single silhouette before blending.
