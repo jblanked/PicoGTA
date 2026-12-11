@@ -769,6 +769,7 @@ bool PicoGTA::startGame()
             traffic[i] = nullptr;
         for (int i = 0; i < PICO_GTA_PERSON_COUNT; ++i)
             people[i] = nullptr;
+        world.configure(0, 0);
         isGameRunning = false;
         return false;
     };
@@ -896,6 +897,10 @@ bool PicoGTA::startGame()
         spawnPerson(i);
     }
 
+    world.configure(PICO_GTA_TRAFFIC_COUNT, PICO_GTA_PERSON_COUNT);
+    nextColdSpawnFrame = 0; // cold tier starts filling immediately on a fresh game
+    tickWorld();
+
     landscape.buildAround(player->position.x, player->position.y);
     if (landscape.hasGeometryError())
     {
@@ -919,6 +924,7 @@ bool PicoGTA::startGame()
 void PicoGTA::stopGame()
 {
     removeAllRemotePlayers();
+    world.configure(0, 0);
     if (engine)
     {
         landscape.release();
@@ -1043,6 +1049,8 @@ void PicoGTA::update()
     }
 
     updateMultiplayer();
+
+    tickWorld();
 
 #ifdef PICO_GTA_DELAY_MS
     ENGINE_DELAY_MS(PICO_GTA_DELAY_MS);
@@ -1743,6 +1751,176 @@ void PicoGTA::updateCameraDistance()
         landscape.insideBuilding(player->position.x, player->position.y)
             ? cameraIndoorDistance
             : cameraDistance;
+}
+
+void PicoGTA::tickWorld()
+{
+    if (!player)
+        return;
+
+    // Mirror hot pooled entities into their world records so tracking and
+    // the future cold tier always read a fresh position and heading.
+    for (int i = 0; i < PICO_GTA_TRAFFIC_COUNT; ++i)
+    {
+        Vehicle *car = traffic[i];
+        if (!car)
+            continue;
+        const uint16_t slot = (uint16_t)(world.vehicleBase + i);
+        world.storePosition(slot, car->position.x, car->position.y);
+        world.setHeading(slot, car->direction.x, car->direction.y);
+    }
+    for (int i = 0; i < PICO_GTA_PERSON_COUNT; ++i)
+    {
+        Pedestrian *person = people[i];
+        if (!person)
+            continue;
+        const uint16_t slot = (uint16_t)(world.personBase + i);
+        world.storePosition(slot, person->position.x, person->position.y);
+        world.setHeading(slot, person->getDirectionX(), person->getDirectionZ());
+    }
+
+    world.tickCold(frameClock, Landscape::WORLD_HALF - 4.0f);
+
+    // When a pooled vehicle or person is recycled far from the player, try to
+    // pull it toward a nearby cold record of the same subtype instead. This
+    // reuses the existing pooled entity and its shared assets; the cold record
+    // is released once the entity has absorbed its position.
+    recyclePoolEntities();
+
+    tickColdSpawner();
+}
+
+void PicoGTA::recyclePoolEntities()
+{
+    // For each pooled entity far enough from the player to recycle, try to
+    // reposition it onto a nearby cold record of the same subtype instead of
+    // spawning it at random. This makes cold records feed real traffic and
+    // pedestrians when the player moves toward them. The pooled object and its
+    // shared assets are reused in place; no constructors/destructors run.
+    const float edge = Landscape::WORLD_HALF - 4.0f;
+    for (int i = 0; i < PICO_GTA_TRAFFIC_COUNT; ++i)
+    {
+        Vehicle *car = traffic[i];
+        if (!car)
+            continue;
+        const float dx = absoluteFloat(car->position.x - player->position.x);
+        const float dz = absoluteFloat(car->position.y - player->position.y);
+        if (dx <= recycleDistance && dz <= recycleDistance)
+            continue; // still near enough to keep ticking normally
+        const uint16_t slot = world.findNearbyCold(
+            picogta::WORLD_SUBTYPE_VEHICLE, player->position.x,
+            player->position.y, recycleDistance, edge);
+        if (slot != 0xFFFF)
+        {
+            float x = 0.0f;
+            float z = 0.0f;
+            world.readPosition(slot, x, z);
+            // Absorb the record position; the pooled entity keeps its own
+            // traffic state. Stale axis/line are harmless: updateTraffic
+            // re-samples the road and corrects the heading and lane itself.
+            car->position_set(x, z);
+            landscape.applyRoadElevation(car);
+            world.releaseGeneric(slot);
+            world.setHeading((uint16_t)(world.vehicleBase + i),
+                             car->direction.x, car->direction.y);
+        }
+        // If no nearby record, fall through to the normal spawn path below,
+        // where updateTraffic sees the entity is still out of bounds and calls
+        // spawnTraffic with fresh axis/line/target state.
+    }
+    for (int i = 0; i < PICO_GTA_PERSON_COUNT; ++i)
+    {
+        Pedestrian *person = people[i];
+        if (!person)
+            continue;
+        const float dx = absoluteFloat(person->position.x - player->position.x);
+        const float dz = absoluteFloat(person->position.y - player->position.y);
+        if (dx <= recycleDistance && dz <= recycleDistance)
+            continue;
+        const uint16_t slot = world.findNearbyCold(
+            picogta::WORLD_SUBTYPE_PEDESTRIAN, player->position.x,
+            player->position.y, recycleDistance, edge);
+        if (slot != 0xFFFF)
+        {
+            float x = 0.0f;
+            float z = 0.0f;
+            world.readPosition(slot, x, z);
+            person->position_set(x, z);
+            landscape.applyRoadElevation(person);
+            world.releaseGeneric(slot);
+            world.setHeading((uint16_t)(world.personBase + i),
+                             person->getDirectionX(), person->getDirectionZ());
+        }
+    }
+}
+
+// Fills entity-less generic world slots with distant cold items so the world
+// has traffic/pedestrian activity outside the FOV. Records are data-only:
+// they hold no entities and no asset pointers, so spawning them never
+// touches the refcounted shared models, outfit textures, or vehicle
+// textureSources. Promotion reuses the existing pools in place, which never
+// constructs or destroys either.
+void PicoGTA::tickColdSpawner()
+{
+    const float halfLimit = Landscape::WORLD_HALF - 4.0f;
+    const float innerRadius =
+        Landscape::CITY_FIELD_OF_VIEW * 0.5f + trafficSpawnRange;
+    if (frameClock < nextColdSpawnFrame)
+        return;
+    nextColdSpawnFrame = frameClock + 4;
+    if (world.genericOccupancy >= PICO_GTA_WORLD_GENERIC_MAX || !player)
+        return;
+
+    // Alternate subtypes; try a few road-grid positions per attempt and keep
+    // the first that is outside the FOV, inside the world, and road-valid.
+    // Parity alone is unbalanced over time (each spawn flips the parity), so
+    // derive it from the frame instead.
+    const uint8_t subtype = (uint8_t)(
+        ((frameClock >> 2) & 1) ? picogta::WORLD_SUBTYPE_VEHICLE
+                                : picogta::WORLD_SUBTYPE_PEDESTRIAN);
+    for (int attempt = 0; attempt < 4; ++attempt)
+    {
+        const int axis = (int)cityMap.nextRandom(2);
+        const int line = (int)cityMap.gridIndex(
+            axis == 0 ? player->position.x : player->position.y,
+            Landscape::ROAD_SPACING, CITY_GRID_LIMIT);
+        const float edge = halfLimit;
+        // Spawn on a parallel road line well away from the player so records
+        // do not pop into existence inside the visible area.
+        float along = player->position.y +
+                      (float)cityMap.nextRandom(2 * (int)halfLimit + 1) - halfLimit;
+        if (axis == 1)
+            along = player->position.x +
+                    (float)cityMap.nextRandom(2 * (int)halfLimit + 1) - halfLimit;
+        along = clampFloat(along, -edge, edge);
+        const float offset = absoluteFloat(along - (axis == 0 ? player->position.y
+                                                               : player->position.x));
+        if (offset < innerRadius)
+            continue;
+
+        RoadLocation location;
+        if (subtype == picogta::WORLD_SUBTYPE_PEDESTRIAN)
+        {
+            const float side = cityMap.nextRandom(2) == 0
+                                   ? -Landscape::SIDEWALK_OFFSET
+                                   : Landscape::SIDEWALK_OFFSET;
+            const int dir = cityMap.nextRandom(2) == 0 ? 1 : -1;
+            if (!landscape.sampleRoad(axis, line, along, side, location))
+                continue;
+            world.spawnGeneric(subtype, location.x, location.z,
+                               location.tangentX * dir, location.tangentZ * dir);
+        }
+        else
+        {
+            const int dir = cityMap.nextRandom(2) == 0 ? 1 : -1;
+            const float lane = trafficLaneOffset(axis, dir);
+            if (!landscape.sampleRoad(axis, line, along, lane, location))
+                continue;
+            world.spawnGeneric(subtype, location.x, location.z,
+                               location.tangentX * dir, location.tangentZ * dir);
+        }
+        return;
+    }
 }
 
 void PicoGTA::updateTraffic(Vehicle *car)
