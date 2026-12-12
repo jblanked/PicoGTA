@@ -1048,8 +1048,6 @@ void PicoGTA::update()
         return;
     }
 
-    updateMultiplayer();
-
     tickWorld();
 
 #ifdef PICO_GTA_DELAY_MS
