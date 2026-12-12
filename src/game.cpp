@@ -532,6 +532,7 @@ void PicoGTA::endGame()
 {
     shouldExit = true;
     isGameRunning = false;
+    HTTP_WEBSOCKET_STOP();
 }
 
 bool PicoGTA::initDraw()
