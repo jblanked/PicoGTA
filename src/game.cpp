@@ -3840,7 +3840,7 @@ void PicoGTA::pollMultiplayerHttp()
     serverError[0] = '\0';
     getServerError(response, serverError, sizeof(serverError));
     if (hasResponse)
-        printf("Server response: %s\n", response);
+        ENGINE_LOG_INFO("Server response: %s\n", response);
 
     if (action == REQUEST_REMOVE)
     {
