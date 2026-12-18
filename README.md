@@ -1,6 +1,8 @@
 ## PicoGTA
 A 3D open-world driving game built with the Pico Game Engine. Roam the procedurally generated "Pico City," walk or drive through its grid of roads, and play online with others.
 
+Alpha release review: https://www.youtube.com/watch?v=zxukkEPQQzA
+
 ---
 
 ### Connect Online
