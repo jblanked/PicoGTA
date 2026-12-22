@@ -6,7 +6,7 @@
 #define PICO_GTA_WALK_FRAMES 2
 #endif
 
-Pedestrian::Pedestrian(PicoGTA *city, int index, const char *personName, Vector position, uint16_t color)
+PicoGTAPedestrian::PicoGTAPedestrian(PicoGTA *city, int index, const char *personName, Vector position, uint16_t color)
     : Entity(personName, ENTITY_NPC, position,
              Vector((index % 2) == 0 ? 0.681f : 0.726f,
                     (index % 2) == 0 ? 1.792f : 1.769f,
@@ -128,7 +128,7 @@ Pedestrian::Pedestrian(PicoGTA *city, int index, const char *personName, Vector 
     aabb_dirty = true;
 }
 
-Pedestrian::~Pedestrian()
+PicoGTAPedestrian::~PicoGTAPedestrian()
 {
     if (!sprite_3d)
         return;
@@ -150,14 +150,14 @@ Pedestrian::~Pedestrian()
     }
 }
 
-void Pedestrian::render(Draw *draw, Game *game)
+void PicoGTAPedestrian::render(Draw *draw, Game *game)
 {
     if (city)
         city->drawSupportingHill(*this, draw, game);
     Entity::render(draw, game);
 }
 
-void Pedestrian::update(Game *game)
+void PicoGTAPedestrian::update(Game *game)
 {
     (void)game;
     collision_reversed = false;
@@ -206,7 +206,7 @@ void Pedestrian::update(Game *game)
 }
 
 // Bind shared model, pose it
-void Pedestrian::update3DSpritePosition()
+void PicoGTAPedestrian::update3DSpritePosition()
 {
     if (!sprite_3d)
         return;
@@ -305,7 +305,7 @@ void Pedestrian::update3DSpritePosition()
     }
 }
 
-void Pedestrian::keepOnSidewalk()
+void PicoGTAPedestrian::keepOnSidewalk()
 {
     cancelSidestep();
     if (!collision_reversed)
@@ -323,11 +323,11 @@ void Pedestrian::keepOnSidewalk()
     {
         float nearestLane = sidewalkX;
         float nearestDistance = 999.0f;
-        const int centerLine = static_cast<int>(floorf(sidewalkX / Landscape::ROAD_SPACING + 0.5f));
+        const int centerLine = static_cast<int>(floorf(sidewalkX / PicoGTALandscape::ROAD_SPACING + 0.5f));
         for (int line = centerLine - 1; line <= centerLine + 1; ++line)
         {
-            const float laneWest = line * Landscape::ROAD_SPACING - Landscape::SIDEWALK_OFFSET;
-            const float laneEast = line * Landscape::ROAD_SPACING + Landscape::SIDEWALK_OFFSET;
+            const float laneWest = line * PicoGTALandscape::ROAD_SPACING - PicoGTALandscape::SIDEWALK_OFFSET;
+            const float laneEast = line * PicoGTALandscape::ROAD_SPACING + PicoGTALandscape::SIDEWALK_OFFSET;
             if (fabsf(sidewalkX - laneWest) < nearestDistance)
             {
                 nearestDistance = fabsf(sidewalkX - laneWest);
@@ -345,11 +345,11 @@ void Pedestrian::keepOnSidewalk()
     {
         float nearestLane = sidewalkZ;
         float nearestDistance = 999.0f;
-        const int centerLine = static_cast<int>(floorf(sidewalkZ / Landscape::ROAD_SPACING + 0.5f));
+        const int centerLine = static_cast<int>(floorf(sidewalkZ / PicoGTALandscape::ROAD_SPACING + 0.5f));
         for (int line = centerLine - 1; line <= centerLine + 1; ++line)
         {
-            const float laneNorth = line * Landscape::ROAD_SPACING - Landscape::SIDEWALK_OFFSET;
-            const float laneSouth = line * Landscape::ROAD_SPACING + Landscape::SIDEWALK_OFFSET;
+            const float laneNorth = line * PicoGTALandscape::ROAD_SPACING - PicoGTALandscape::SIDEWALK_OFFSET;
+            const float laneSouth = line * PicoGTALandscape::ROAD_SPACING + PicoGTALandscape::SIDEWALK_OFFSET;
             if (fabsf(sidewalkZ - laneNorth) < nearestDistance)
             {
                 nearestDistance = fabsf(sidewalkZ - laneNorth);
@@ -370,20 +370,20 @@ void Pedestrian::keepOnSidewalk()
     float targetZ = end_position.y;
     if (fabsf(direction.z) >= fabsf(direction.x))
     {
-        targetZ = sidewalkZ + direction.z * Landscape::ROAD_SPACING;
-        if (targetZ > Landscape::WORLD_HALF - 4.0f)
-            targetZ = Landscape::WORLD_HALF - 4.0f;
-        if (targetZ < -Landscape::WORLD_HALF + 4.0f)
-            targetZ = -Landscape::WORLD_HALF + 4.0f;
+        targetZ = sidewalkZ + direction.z * PicoGTALandscape::ROAD_SPACING;
+        if (targetZ > PicoGTALandscape::WORLD_HALF - 4.0f)
+            targetZ = PicoGTALandscape::WORLD_HALF - 4.0f;
+        if (targetZ < -PicoGTALandscape::WORLD_HALF + 4.0f)
+            targetZ = -PicoGTALandscape::WORLD_HALF + 4.0f;
         targetX = sidewalkX;
     }
     else
     {
-        targetX = sidewalkX + direction.x * Landscape::ROAD_SPACING;
-        if (targetX > Landscape::WORLD_HALF - 4.0f)
-            targetX = Landscape::WORLD_HALF - 4.0f;
-        if (targetX < -Landscape::WORLD_HALF + 4.0f)
-            targetX = -Landscape::WORLD_HALF + 4.0f;
+        targetX = sidewalkX + direction.x * PicoGTALandscape::ROAD_SPACING;
+        if (targetX > PicoGTALandscape::WORLD_HALF - 4.0f)
+            targetX = PicoGTALandscape::WORLD_HALF - 4.0f;
+        if (targetX < -PicoGTALandscape::WORLD_HALF + 4.0f)
+            targetX = -PicoGTALandscape::WORLD_HALF + 4.0f;
         targetZ = sidewalkZ;
     }
 
@@ -393,7 +393,7 @@ void Pedestrian::keepOnSidewalk()
     aabb_dirty = true;
 }
 
-void Pedestrian::collision(Entity *other, Game *game)
+void PicoGTAPedestrian::collision(Entity *other, Game *game)
 {
     (void)game;
     if (!other)
@@ -414,7 +414,7 @@ void Pedestrian::collision(Entity *other, Game *game)
     keepOnSidewalk();
 }
 
-void Pedestrian::setDirection(float x, float z)
+void PicoGTAPedestrian::setDirection(float x, float z)
 {
     direction.x = x;
     direction.z = z;

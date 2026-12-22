@@ -3,11 +3,11 @@
 
 class PicoGTA;
 
-class Pedestrian : public Entity
+class PicoGTAPedestrian : public Entity
 {
 public:
-    Pedestrian(PicoGTA *city, int index, const char *name, Vector position, uint16_t color);
-    ~Pedestrian() override;
+    PicoGTAPedestrian(PicoGTA *city, int index, const char *name, Vector position, uint16_t color);
+    ~PicoGTAPedestrian() override;
 
     float getDirectionX() const { return direction.x; }
     float getDirectionZ() const { return direction.z; }
