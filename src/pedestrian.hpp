@@ -38,6 +38,11 @@ public:
         end_position.x = x;
         end_position.y = z;
     }
+    void resetCollisionState()
+    {
+        collisionCooldown = 0;
+        cancelSidestep();
+    }
     void setLeg(int newLeg) { leg = newLeg; }
     void setTurnCount(int count) { turnCount = count; }
     void setWalkSpeed(float walkSpeed) { speed = walkSpeed; }
@@ -59,7 +64,7 @@ private:
     int walk_stop_frames;
     int leg_count;
     int arm_count;
-    bool collision_reversed;
+    int collisionCooldown;
     bool sidestepping;
     float sidestepOffset;
     int outfit_id;

@@ -1344,6 +1344,7 @@ void PicoGTA::spawnTraffic(int index)
     if (!landscape.sampleRoad(axis, line, targetAlong, lane, target))
         return;
 
+    traffic[index]->setReversalCooldown(0);
     traffic[index]->setTrafficState(index, axis, line, direction, trafficSpeed);
     traffic[index]->position_set(location.x, location.z);
     landscape.applyRoadElevation(traffic[index]);
@@ -1428,6 +1429,7 @@ void PicoGTA::spawnPerson(int index)
     person->setTarget(target.x, target.z);
     person->setLeg(0);
     person->setTurnCount(0);
+    person->resetCollisionState();
     person->set3DSpriteRotation(
         atan2f(directionZ, directionX) - cityPi * 0.5f);
     person->is_visible = true;
@@ -1938,6 +1940,8 @@ void PicoGTA::updateTraffic(PicoGTAVehicle *car)
         return;
     }
     direction = direction > 0 ? 1 : -1;
+    car->tickReversalCooldown();
+    const bool reversalHeld = car->getReversalCooldown() > 0;
     const float trafficSpeed = car->getTrafficSpeed();
     const float spacing = PicoGTALandscape::ROAD_SPACING;
     const float edge = PicoGTALandscape::WORLD_HALF - 4.0f;
@@ -1972,14 +1976,9 @@ void PicoGTA::updateTraffic(PicoGTAVehicle *car)
 
     if (!canMove)
     {
-        direction = -direction;
-        lane = trafficLaneOffset(axis, direction);
-        nextAlong = along + direction * step;
-        canMove =
-            landscape.sampleRoad(axis, line, nextAlong, lane, next) &&
-            !landscape.blocked(next.x, next.z, true, oldX, oldZ) &&
-            !carBlocked(next.x, next.z, index, axis, line, direction);
-        if (!canMove)
+        // Hold after a reversal instead of flipping again every frame while
+        // several blockers overlap; wait for them to clear before retrying.
+        if (reversalHeld)
         {
             nextAlong = along;
             if (!landscape.sampleRoad(axis, line, nextAlong, lane, next))
@@ -1988,17 +1987,45 @@ void PicoGTA::updateTraffic(PicoGTAVehicle *car)
                 return;
             }
         }
-
-        targetAlong = direction > 0
-                          ? ceilf(along / spacing) * spacing
-                          : floorf(along / spacing) * spacing;
-        if (fabsf(targetAlong - along) < 0.001f)
-            targetAlong += direction * spacing;
-        if (targetAlong < -edge || targetAlong > edge)
-            targetAlong = along;
-        PicoGTARoadLocation target;
-        if (landscape.sampleRoad(axis, line, targetAlong, lane, target))
-            car->setTarget(target.x, target.z);
+        else
+        {
+            const int originalDirection = direction;
+            direction = -direction;
+            lane = trafficLaneOffset(axis, direction);
+            nextAlong = along + direction * step;
+            canMove =
+                landscape.sampleRoad(axis, line, nextAlong, lane, next) &&
+                !landscape.blocked(next.x, next.z, true, oldX, oldZ) &&
+                !carBlocked(next.x, next.z, index, axis, line, direction);
+            if (!canMove)
+            {
+                // Reverse is also blocked: keep the original direction/target
+                // and wait rather than flipping back next frame.
+                direction = originalDirection;
+                lane = trafficLaneOffset(axis, direction);
+                nextAlong = along;
+                car->setReversalCooldown(30);
+                if (!landscape.sampleRoad(axis, line, nextAlong, lane, next))
+                {
+                    spawnTraffic(index);
+                    return;
+                }
+            }
+            else
+            {
+                car->setReversalCooldown(30);
+                targetAlong = direction > 0
+                                  ? ceilf(along / spacing) * spacing
+                                  : floorf(along / spacing) * spacing;
+                if (fabsf(targetAlong - along) < 0.001f)
+                    targetAlong += direction * spacing;
+                if (targetAlong < -edge || targetAlong > edge)
+                    targetAlong = along;
+                PicoGTARoadLocation target;
+                if (landscape.sampleRoad(axis, line, targetAlong, lane, target))
+                    car->setTarget(target.x, target.z);
+            }
+        }
     }
     else
     {

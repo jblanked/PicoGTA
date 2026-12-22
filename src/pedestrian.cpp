@@ -28,7 +28,7 @@ PicoGTAPedestrian::PicoGTAPedestrian(PicoGTA *city, int index, const char *perso
       walk_stop_frames(0),
       leg_count(is_woman ? 8 : 4),
       arm_count(is_woman ? 6 : 4),
-      collision_reversed(false),
+      collisionCooldown(0),
       sidestepping(false),
       sidestepOffset(0.0f),
       outfit_id(0),
@@ -160,7 +160,8 @@ void PicoGTAPedestrian::render(Draw *draw, Game *game)
 void PicoGTAPedestrian::update(Game *game)
 {
     (void)game;
-    collision_reversed = false;
+    if (collisionCooldown > 0)
+        --collisionCooldown;
     if (city)
         city->updatePerson(this);
 
@@ -308,13 +309,14 @@ void PicoGTAPedestrian::update3DSpritePosition()
 void PicoGTAPedestrian::keepOnSidewalk()
 {
     cancelSidestep();
-    if (!collision_reversed)
-    {
-        direction.x = -direction.x;
-        direction.z = -direction.z;
-        collision_reversed = true;
-        set3DSpriteRotation(sprite_rotation + 3.14159265358979323846f);
-    }
+    // Hold for a cooldown after a reversal. Flipping again while still
+    // blocked by other entities would ping-pong between the two directions.
+    if (collisionCooldown > 0)
+        return;
+    collisionCooldown = 30;
+    direction.x = -direction.x;
+    direction.z = -direction.z;
+    set3DSpriteRotation(sprite_rotation + 3.14159265358979323846f);
 
     float sidewalkX = position.x;
     float sidewalkZ = position.y;
