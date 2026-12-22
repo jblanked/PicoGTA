@@ -2135,8 +2135,8 @@ void PicoGTA::updateTraffic(PicoGTAVehicle *car)
     {
         spawnTraffic(index);
     }
-    else if (offsetX > PicoGTALandscape::CITY_FIELD_OF_VIEW + 8.0f ||
-             offsetZ > PicoGTALandscape::CITY_FIELD_OF_VIEW + 8.0f)
+    else if (offsetX > PicoGTALandscape::CITY_FIELD_OF_VIEW + PicoGTALandscape::CHUNK_LAG + 12.0f ||
+             offsetZ > PicoGTALandscape::CITY_FIELD_OF_VIEW + PicoGTALandscape::CHUNK_LAG + 12.0f)
     {
         car->is_visible = false;
     }
@@ -2429,8 +2429,8 @@ void PicoGTA::updatePerson(PicoGTAPedestrian *person)
         spawnPerson(index);
         return;
     }
-    if (offsetX > PicoGTALandscape::CITY_FIELD_OF_VIEW + 8.0f ||
-        offsetZ > PicoGTALandscape::CITY_FIELD_OF_VIEW + 8.0f)
+    if (offsetX > PicoGTALandscape::CITY_FIELD_OF_VIEW + PicoGTALandscape::CHUNK_LAG + 12.0f ||
+        offsetZ > PicoGTALandscape::CITY_FIELD_OF_VIEW + PicoGTALandscape::CHUNK_LAG + 12.0f)
     {
         person->is_visible = false;
         return;
@@ -2725,7 +2725,7 @@ static void drawHillCast(Draw *canvas, const Camera &camera, const Sprite3D &hil
     const Vector overlapMin(fmaxf(minX, minimum.x), minimum.y, fmaxf(minZ, minimum.z));
     const Vector overlapMax(fminf(maxX, maximum.x), fminf(top, maximum.y), fminf(maxZ, maximum.z));
     if (!PicoGTABuildingModels::boundsMayBeVisible(overlapMin, overlapMax, camera.position, camera.direction,
-                                            camera.height, screen, false, Vector()))
+                                                   camera.height, screen, false, Vector()))
         return;
 
     // In coordinates (x + castX*y, z + castZ*y) a light ray is a single
