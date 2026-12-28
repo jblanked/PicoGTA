@@ -271,6 +271,24 @@ private:
     // lights (one per road opening) are pooled for each of them.
     static constexpr int TRAFFIC_LIGHT_COUNT = 2 * 2 * 4;
     PicoGTATrafficLight *trafficLights[TRAFFIC_LIGHT_COUNT] = {};
+    // axis, corner (x, z) offsets, facing rotation toward the approaching driver.
+    // Axis 0 = north-south road; axis 1 = east-west road.
+    // Each entry serves one direction on its axis from that corner.
+    struct TrafficLightApproach
+    {
+        int axis;
+        float x;
+        float z;
+        float rotation;
+    };
+    static constexpr float trafficLightOffset = 4.0f; // one corner per road opening
+    static constexpr float trafficLightPi = 3.14159265358979323846f;
+    static constexpr TrafficLightApproach trafficLightApproaches[4] = {
+        {0, -trafficLightOffset, -trafficLightOffset, 0.0f},                  // southbound, from north-west
+        {0, trafficLightOffset, trafficLightOffset, trafficLightPi},          // northbound, from south-east
+        {1, -trafficLightOffset, trafficLightOffset, -trafficLightPi * 0.5f}, // eastbound, from south-west
+        {1, trafficLightOffset, -trafficLightOffset, trafficLightPi * 0.5f},  // westbound, from north-east
+    };
     PicoGTATime *gameTime;
     float heading;
     HttpAction httpAction;

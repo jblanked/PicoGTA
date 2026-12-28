@@ -1462,25 +1462,6 @@ bool PicoGTA::personBlocked(float x, float z, int skipIndex,
     return false;
 }
 
-// axis, corner (x, z) offsets, facing rotation toward the approaching driver.
-// Axis 0 = north-south road; axis 1 = east-west road.
-// Each entry serves one direction on its axis from that corner.
-struct TrafficLightApproach
-{
-    int axis;
-    float x;
-    float z;
-    float rotation;
-};
-static constexpr float trafficLightOffset = 4.0f; // one corner per road opening
-static constexpr float trafficLightPi = 3.14159265358979323846f;
-static constexpr TrafficLightApproach trafficLightApproaches[4] = {
-    {0, -trafficLightOffset, -trafficLightOffset, 0.0f},                  // southbound, from north-west
-    {0, trafficLightOffset, trafficLightOffset, trafficLightPi},          // northbound, from south-east
-    {1, -trafficLightOffset, trafficLightOffset, -trafficLightPi * 0.5f}, // eastbound, from south-west
-    {1, trafficLightOffset, -trafficLightOffset, trafficLightPi * 0.5f},  // westbound, from north-east
-};
-
 bool PicoGTA::spawnTrafficLights(Level *level)
 {
     for (int i = 0; i < TRAFFIC_LIGHT_COUNT; ++i)
